@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}Reports - QYVERNA AI{% endblock %}
+{% block heading %}Reports{% endblock %}
+{% block content %}
+<div class="row g-3 mb-3">
+  <div class="col-lg-4">
+    <div class="card-c h-100">
+      <div class="section-title"><i class="bi bi-file-earmark-arrow-down"></i> Generate a report</div>
+      <p class="small" style="color:var(--muted)">
+        Exports your latest {{ prediction_count }} prediction record(s) with an executive
+        summary, model metrics and per-attack recommendations.
+      </p>
+      <div class="d-grid gap-2">
+        <a class="btn-neon" href="{{ url_for('generate_report', kind='pdf') }}" onclick="showLoader()">
+          <i class="bi bi-file-earmark-pdf"></i> Generate PDF report</a>
+        <a class="btn btn-ghost" href="{{ url_for('generate_report', kind='csv') }}" onclick="showLoader()">
+          <i class="bi bi-filetype-csv"></i> Generate CSV report</a>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-8">
+    <div class="card-c h-100">
+      <div class="section-title"><i class="bi bi-speedometer2"></i> Model snapshot</div>
+      <div class="row g-3">
+        {% for key, lbl in [('accuracy','Accuracy'),('precision','Precision'),('recall','Recall'),('f1','F1-Score')] %}
+        <div class="col-6 col-md-3">
+          <div class="card-c stat-card">
+            <div class="stat-label">{{ lbl }}</div>
+            <div class="stat-value" style="font-size:22px;color:var(--neon)">
+              {{ '%.2f'|format((meta.get('metrics', {}).get(key, 0) or 0) * 100) }}%</div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      <div class="small mt-3" style="color:var(--muted)">
+        Trained at: {{ meta.get('trained_at', 'not trained yet') }} &middot;
+        Samples: {{ meta.get('n_samples', 0) }}
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="card-c">
+  <div class="section-title"><i class="bi bi-folder2-open"></i> Generated reports</div>
+  <div class="table-responsive">
+    <table class="table-c">
+      <thead><tr><th>#</th><th>File</th><th>Type</th><th>Created</th><th></th></tr></thead>
+      <tbody>
+      {% for r in rows %}
+        <tr>
+          <td>{{ r.id }}</td>
+          <td class="text-truncate" style="max-width:280px">{{ r.filename }}</td>
+          <td><span class="badge-risk risk-Low">{{ r.kind|upper }}</span></td>
+          <td class="small" style="color:var(--muted)">{{ r.created_at }}</td>
+          <td class="d-flex gap-2">
+            <a class="btn btn-ghost btn-sm" href="{{ url_for('download_report', filename=r.filename) }}">
+              <i class="bi bi-download"></i></a>
+            <a class="btn btn-ghost btn-sm" style="color:#ff5c7c"
+               href="{{ url_for('delete_report', report_id=r.id) }}"
+               onclick="return confirm('Delete this report?')"><i class="bi bi-trash"></i></a>
+          </td>
+        </tr>
+      {% else %}
+        <tr><td colspan="5" class="text-center py-4" style="color:var(--muted)">No reports generated yet.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

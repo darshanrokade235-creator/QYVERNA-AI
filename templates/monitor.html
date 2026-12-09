@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+{% block title %}Simulated Monitor - QYVERNA AI{% endblock %}
+{% block heading %}Simulated Network Monitoring{% endblock %}
+{% block content %}
+<div class="card-c mb-3 d-flex flex-wrap align-items-center gap-3">
+  <div>
+    <div class="section-title mb-1"><i class="bi bi-activity"></i> Simulated real-time flow analysis (Phase 1)</div>
+    <div class="small" style="color:var(--muted)">
+      Generates synthetic test flows scored by the active ML pipeline. Detected threats raise a simulated alert and are logged in Response Log (live packet capture planned for Phase 2).
+    </div>
+  </div>
+  <div class="ms-auto d-flex gap-2">
+    <button id="startBtn" class="btn-neon" onclick="startMonitor()"><i class="bi bi-play-fill"></i> Start</button>
+    <button id="stopBtn" class="btn btn-ghost" onclick="stopMonitor()" disabled><i class="bi bi-stop-fill"></i> Stop</button>
+  </div>
+</div>
+
+<div class="row g-3 mb-3">
+  {% for id, label, cls in [('m-total','Flows analysed','cyan'),('m-normal','Normal','' ),
+                            ('m-attacks','Threats','red'),('m-critical','Critical','red')] %}
+  <div class="col-6 col-lg-3">
+    <div class="card-c stat-card">
+      <div class="stat-icon {{ cls }} mb-2"><i class="bi bi-broadcast"></i></div>
+      <div class="stat-value" id="{{ id }}">0</div>
+      <div class="stat-label">{{ label }}</div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-7">
+    <div class="card-c h-100">
+      <div class="section-title"><i class="bi bi-graph-up-arrow"></i> Traffic stream</div>
+      <div class="chart-box"><canvas id="liveChart"></canvas></div>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="card-c h-100">
+      <div class="section-title"><i class="bi bi-list-columns"></i> Captured flows</div>
+      <div style="max-height:300px;overflow:auto">
+        <table class="table-c"><thead><tr><th>Time</th><th>Source IP</th><th>Port</th><th>Verdict</th></tr></thead>
+          <tbody id="liveRows"></tbody></table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let timer = null, total = 0, normal = 0, attacks = 0, critical = 0;
+const palette = {"BENIGN":"#00e676","DDoS":"#ff1744","DoS":"#ff6d00","PortScan":"#ffd600",
+  "Brute Force":"#ff8f3d","Bot":"#e040fb","Web Attack":"#22d3ee"};
+
+const chart = new Chart(document.getElementById("liveChart"), {
+  type: "line",
+  data: { labels: [], datasets: [
+    { label: "Threat confidence", data: [], borderColor: "#ff1744",
+      backgroundColor: "rgba(255,23,68,.16)", fill: true, tension: .35, pointRadius: 2 },
+    { label: "Benign confidence", data: [], borderColor: "#00e676",
+      backgroundColor: "rgba(0,230,118,.14)", fill: true, tension: .35, pointRadius: 2 }] },
+  options: { maintainAspectRatio: false, animation: false, scales: { y: { min: 0, max: 100 } } }
+});
+
+async function tick() {
+  try {
+    const res = await fetch("/api/live");
+    const f = await res.json();
+    if (f.error) { stopMonitor(); alert(f.error); return; }
+    total++;
+    const isAttack = f.label !== "BENIGN";
+    if (isAttack) { attacks++; if (f.risk === "Critical") critical++; } else { normal++; }
+    document.getElementById("m-total").textContent = total;
+    document.getElementById("m-normal").textContent = normal;
+    document.getElementById("m-attacks").textContent = attacks;
+    document.getElementById("m-critical").textContent = critical;
+
+    const t = new Date().toLocaleTimeString();
+    chart.data.labels.push(t);
+    chart.data.datasets[0].data.push(isAttack ? f.confidence : 0);
+    chart.data.datasets[1].data.push(isAttack ? 0 : f.confidence);
+    if (chart.data.labels.length > 25) {
+      chart.data.labels.shift();
+      chart.data.datasets.forEach(d => d.data.shift());
+    }
+    chart.update();
+
+    document.getElementById("liveRows").insertAdjacentHTML("afterbegin",
+      `<tr><td class="small">${t}</td><td class="small">${escapeHtml(f.src_ip)}</td>
+       <td class="small">${f.dst_port}/${escapeHtml(f.protocol)}</td>
+       <td><span style="color:${palette[f.label] || '#8ea3c0'};font-weight:700">${escapeHtml(f.label)}</span>
+       <span class="badge-risk risk-${f.risk} ms-1">${f.risk}</span></td></tr>`);
+
+    if (isAttack) threatAlert(f.label, f.confidence, f.recommended_action || ("Source " + f.src_ip + " flagged in simulated response log."));
+  } catch (e) { /* keep polling */ }
+}
+
+function startMonitor() {
+  if (timer) return;
+  timer = setInterval(tick, 2500);
+  tick();
+  document.getElementById("startBtn").disabled = true;
+  document.getElementById("stopBtn").disabled = false;
+}
+function stopMonitor() {
+  clearInterval(timer); timer = null;
+  document.getElementById("startBtn").disabled = false;
+  document.getElementById("stopBtn").disabled = true;
+}
+</script>
+{% endblock %}

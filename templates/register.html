@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Register - QYVERNA AI{% endblock %}
+{% block content %}
+<div class="auth-wrap">
+  <div class="auth-card card-c">
+    <div class="text-center mb-4">
+      <div class="brand-logo mx-auto mb-2" style="width:56px;height:56px;font-size:26px"><i class="bi bi-person-plus-fill"></i></div>
+      <h4 class="fw-bold mb-1">Create an account</h4>
+      <div class="small" style="color:var(--muted)">The first account created becomes the administrator</div>
+    </div>
+    <form method="post" data-loading>
+      <label class="small mb-1">Username</label>
+      <input class="form-c mb-3" name="username" required minlength="3" value="{{ username or '' }}">
+      <label class="small mb-1">Email</label>
+      <input class="form-c mb-3" type="email" name="email" required value="{{ email or '' }}">
+      <label class="small mb-1">Password</label>
+      <input class="form-c mb-3" type="password" name="password" required minlength="6">
+      <label class="small mb-1">Confirm password</label>
+      <input class="form-c mb-3" type="password" name="confirm" required minlength="6">
+      <button class="btn-neon w-100"><i class="bi bi-shield-check"></i> Register</button>
+    </form>
+    <div class="text-center small mt-3" style="color:var(--muted)">
+      Already registered? <a href="{{ url_for('login') }}">Login</a>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,14 @@
+venv/
+.venv/
+.venv314/
+__pycache__/
+*.pyc
+app.log
+database/*.db
+uploads/*
+reports/*
+models/*.pkl
+dataset/*.csv
+dataset/raw/*.csv
+dataset/processed/*.csv
+!.gitkeep

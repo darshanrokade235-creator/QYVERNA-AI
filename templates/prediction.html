@@ -1,0 +1,135 @@
+{% extends "base.html" %}
+{% block title %}Prediction - QYVERNA AI{% endblock %}
+{% block heading %}Threat Detection &amp; Risk Analysis{% endblock %}
+{% block content %}
+
+{% if not results %}
+<div class="card-c">
+  <div class="section-title"><i class="bi bi-sliders"></i> Manual Flow Analysis</div>
+  <p class="small" style="color:var(--muted)">
+    Enter the flow features of a single network connection, or
+    <a href="{{ url_for('upload') }}">upload a CSV</a> for batch detection.
+    Click "Fill sample attack" to test a DDoS-like flow.
+  </p>
+  <form method="post" data-loading id="manual-form">
+    <div class="row g-2">
+      {% for f in features %}
+      <div class="col-6 col-md-4 col-lg-3">
+        <label class="small mb-1" style="color:var(--muted)">{{ f.replace('_',' ')|title }}</label>
+        <input class="form-c" type="number" step="any" name="{{ f }}" value="0" required>
+      </div>
+      {% endfor %}
+    </div>
+    <div class="d-flex gap-2 mt-3">
+      <button class="btn-neon"><i class="bi bi-search"></i> Detect Threat</button>
+      <button type="button" class="btn btn-ghost" onclick="fillSample()">Fill sample attack</button>
+    </div>
+  </form>
+</div>
+{% else %}
+
+<div class="row g-3 mb-3">
+  <div class="col-lg-8">
+    <div class="card-c">
+      <div class="d-flex align-items-center mb-2">
+        <div class="section-title mb-0"><i class="bi bi-clipboard-data"></i> Results for {{ source }}</div>
+        <span class="badge-risk risk-Medium ms-auto">Uncalibrated Score &middot; {{ response_mode }} Mode</span>
+      </div>
+      <div class="table-responsive" style="max-height:520px;overflow:auto">
+        <table class="table-c">
+          <thead><tr><th>#</th><th>Threat Category</th><th>Model Score</th><th>Risk Severity</th><th>Timestamp</th><th></th></tr></thead>
+          <tbody>
+          {% for r in results %}
+            <tr>
+              <td>{{ r.row }}</td>
+              <td><span style="color:{{ r.color }};font-weight:700">{{ r.label }}</span>
+                  <div class="small" style="color:var(--muted)">{{ r.name }}</div></td>
+              <td style="min-width:140px">
+                <div class="progress" style="height:7px;background:rgba(140,160,190,.15)">
+                  <div class="progress-bar" style="width:{{ r.confidence }}%;background:{{ r.color }}"></div>
+                </div>
+                <div class="small mt-1">{{ r.confidence }}%</div>
+              </td>
+              <td><span class="badge-risk risk-{{ r.risk }}">{{ r.risk }}</span></td>
+              <td class="small" style="color:var(--muted)">{{ r.timestamp }}</td>
+              <td><a class="btn btn-ghost btn-sm" href="{{ url_for('attack_details', label=r.label) }}">Details</a></td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-4">
+    <div class="card-c mb-3">
+      <div class="section-title"><i class="bi bi-pie-chart"></i> Result Summary</div>
+      <div class="chart-box" style="height:230px"><canvas id="resChart"></canvas></div>
+    </div>
+    <div class="card-c">
+      <div class="section-title"><i class="bi bi-shield-exclamation"></i> Risk Summary &amp; Simulated Response</div>
+      {% set worst = (results | rejectattr('label','equalto','BENIGN') | list) %}
+      {% if worst %}
+        {% set top = worst[0] %}
+        <div class="mb-2"><b style="color:{{ top.color }}">{{ top.name }}</b> <span class="badge-risk risk-{{ top.risk }} ms-1">{{ top.risk }}</span></div>
+        <div class="small mb-2">{{ top.risk_summary }}</div>
+        <div class="small mb-2" style="color:var(--neon)"><b>Recommended action:</b> {{ top.recommended_action }}</div>
+        <div class="small" style="color:var(--muted)">{{ top.simulated_response.detail }}</div>
+        <div class="d-flex gap-2 mt-3 flex-wrap">
+          <a class="btn-neon btn-sm" href="{{ url_for('attack_details', label=top.label) }}">Threat Intel</a>
+          <a class="btn btn-ghost btn-sm" href="{{ url_for('responses') }}">Response Log</a>
+        </div>
+      {% else %}
+        <div class="small" style="color:var(--neon)"><i class="bi bi-check-circle"></i>
+          All analysed flows are benign. No simulated alert triggered.</div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<div class="d-flex gap-2 flex-wrap">
+  <a class="btn-neon" href="{{ url_for('generate_report', kind='pdf') }}"><i class="bi bi-file-earmark-pdf"></i> Download PDF</a>
+  <a class="btn btn-ghost" href="{{ url_for('generate_report', kind='csv') }}"><i class="bi bi-filetype-csv"></i> Download CSV</a>
+  <a class="btn btn-ghost" href="{{ url_for('history') }}"><i class="bi bi-clock-history"></i> View history</a>
+  <a class="btn btn-ghost" href="{{ url_for('responses') }}"><i class="bi bi-shield-exclamation"></i> Simulated Responses</a>
+  <a class="btn btn-ghost" href="{{ url_for('upload') }}"><i class="bi bi-cloud-arrow-up"></i> Analyse another file</a>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+function fillSample() {
+  const sample = { flow_duration: 190000, total_fwd_packets: 940, total_bwd_packets: 4,
+    fwd_packet_length_mean: 1120, bwd_packet_length_mean: 55, flow_bytes_s: 9200000,
+    flow_packets_s: 4300, flow_iat_mean: 240, fwd_iat_mean: 190, syn_flag_count: 42,
+    ack_flag_count: 3, psh_flag_count: 2, packet_length_std: 58, average_packet_size: 1160 };
+  for (const [k, v] of Object.entries(sample)) {
+    const el = document.querySelector(`[name="${k}"]`);
+    if (el) el.value = v;
+  }
+}
+
+{% if results %}
+const summary = {{ summary | tojson }};
+const palette = {"BENIGN":"#00e676","DDoS":"#ff1744","DoS":"#ff6d00","PortScan":"#ffd600",
+  "Brute Force":"#ff8f3d","Bot":"#e040fb","Web Attack":"#22d3ee"};
+new Chart(document.getElementById("resChart"), {
+  type: "doughnut",
+  data: { labels: Object.keys(summary),
+          datasets: [{ data: Object.values(summary),
+                       backgroundColor: Object.keys(summary).map(k => palette[k] || "#8ea3c0"),
+                       borderWidth: 0 }] },
+  options: { maintainAspectRatio: false, cutout: "60%", plugins: { legend: { position: "bottom" } } }
+});
+
+{% set attacks_found = results | rejectattr('label','equalto','BENIGN') | list %}
+{% if attacks_found %}
+window.addEventListener("load", () => threatAlert(
+  {{ attacks_found[0].label | tojson }},
+  {{ attacks_found[0].confidence | tojson }},
+  {{ attacks_found[0].recommended_action | tojson }}));
+{% endif %}
+{% endif %}
+</script>
+{% endblock %}

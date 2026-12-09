@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}Simulated Response Log - QYVERNA AI{% endblock %}
+{% block heading %}Automated Response &amp; Alert Log (Simulated Mode){% endblock %}
+{% block content %}
+
+<div class="alert alert-info d-flex align-items-center gap-2 mb-3" role="alert">
+  <i class="bi bi-shield-check"></i>
+  <div class="small">
+    <b>Phase 1 Safe Mode ({{ response_mode }}):</b> QYVERNA AI generates threat alerts, logs detected incidents,
+    and records recommended defensive actions. No IP blocking, firewall modifications, or process termination is performed.
+  </div>
+</div>
+
+<div class="card-c">
+  <div class="section-title"><i class="bi bi-shield-exclamation"></i> Logged Threat Alerts &amp; Recommended Actions ({{ rows|length }})</div>
+  <div class="table-responsive">
+    <table class="table-c">
+      <thead><tr><th>#</th><th>Timestamp</th><th>Threat Category</th><th>Risk</th><th>Score</th><th>Source</th><th>Risk Summary &amp; Recommended Action</th><th>Mode</th></tr></thead>
+      <tbody>
+      {% for r in rows %}
+        <tr>
+          <td>{{ r.id }}</td>
+          <td class="small" style="color:var(--muted);white-space:nowrap">{{ r.created_at }}</td>
+          <td><a href="{{ url_for('attack_details', label=r.threat_category) }}">{{ r.threat_category }}</a></td>
+          <td><span class="badge-risk risk-{{ r.risk_severity }}">{{ r.risk_severity }}</span></td>
+          <td>{{ '%.1f'|format(r.confidence) }}%</td>
+          <td class="small">{{ r.source }}{% if r.src_ip %} ({{ r.src_ip }}){% endif %}</td>
+          <td class="small">
+            <div>{{ r.risk_summary }}</div>
+            <div style="color:var(--neon)"><b>Action:</b> {{ r.recommended_action }}</div>
+          </td>
+          <td><span class="badge-risk risk-Medium">{{ r.response_mode }}</span></td>
+        </tr>
+      {% else %}
+        <tr><td colspan="8" class="text-center py-4" style="color:var(--muted)">
+          No simulated threat responses logged yet. Run a prediction or simulated monitor session to see alerts here.
+        </td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

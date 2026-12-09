@@ -1,0 +1,232 @@
+{% extends "base.html" %}
+{% block title %}Dashboard - QYVERNA AI{% endblock %}
+{% block heading %}QYVERNA AI Security Dashboard{% endblock %}
+{% block content %}
+
+{% if meta and meta.get('dataset_info', {}).get('is_synthetic') %}
+<div class="alert alert-warning d-flex align-items-center gap-2 mb-3" role="alert">
+  <i class="bi bi-info-circle-fill"></i>
+  <div class="small">
+    <b>Synthetic Fallback Active:</b> Currently evaluating against <code>dataset/processed/synthetic_cicids2017_sample.csv</code>.
+    Place genuine CIC-IDS2017 CSV files in <code>dataset/raw/</code> and retrain to evaluate on real-world network captures.
+  </div>
+</div>
+{% endif %}
+
+<div class="row g-3 mb-4">
+  {% for icon, cls, value, label in [
+     ('bi-cpu','cyan', stats.predictions, 'Analyzed Records'),
+     ('bi-shield-check','', stats.normal, 'Normal Traffic'),
+     ('bi-bug-fill','red', stats.attacks, 'Detected Threats'),
+     ('bi-exclamation-octagon','red', stats.critical, 'Critical Risk'),
+     ('bi-bell-fill','amber', stats.alerts, 'Simulated Alerts'),
+     ('bi-graph-up-arrow','amber', stats.accuracy ~ '%', 'Best Model Acc.')] %}
+  <div class="col-6 col-lg-2">
+    <div class="card-c stat-card h-100">
+      <div class="stat-icon {{ cls }} mb-2"><i class="bi {{ icon }}"></i></div>
+      <div class="stat-value">{{ value }}</div>
+      <div class="stat-label">{{ label }}</div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-lg-5">
+    <div class="card-c h-100">
+      <div class="section-title"><i class="bi bi-pie-chart"></i> Attack Distribution</div>
+      <div class="chart-box"><canvas id="pieChart"></canvas></div>
+    </div>
+  </div>
+  <div class="col-lg-7">
+    <div class="card-c h-100">
+      <div class="section-title"><i class="bi bi-bar-chart"></i> Detections by Class</div>
+      <div class="chart-box"><canvas id="barChart"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-lg-7">
+    <div class="card-c h-100">
+      <div class="section-title"><i class="bi bi-graph-up"></i> Monthly Detection Trend</div>
+      <div class="chart-box"><canvas id="lineChart"></canvas></div>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="card-c h-100">
+      <div class="section-title"><i class="bi bi-shield-exclamation"></i> Risk Severity Distribution</div>
+      <div class="chart-box"><canvas id="areaChart"></canvas></div>
+    </div>
+  </div>
+</div>
+
+{% if meta and meta.get('models') %}
+<div class="card-c mb-4">
+  <div class="d-flex align-items-center mb-2">
+    <div class="section-title mb-0"><i class="bi bi-diagram-3"></i> Model Evaluation Results (Held-Out Test Split)</div>
+    <a class="btn btn-ghost btn-sm ms-auto" href="{{ url_for('model_page') }}">Full Metrics &amp; Plots</a>
+  </div>
+  <div class="table-responsive">
+    <table class="table-c">
+      <thead><tr><th>Model</th><th>Accuracy</th><th>Precision</th><th>Recall</th><th>F1-Score</th><th>Train Time</th><th>Status</th></tr></thead>
+      <tbody>
+      {% for key, m in meta.models.items() %}
+        <tr>
+          <td class="fw-semibold">{{ m.display_name }}</td>
+          <td>{{ '%.2f'|format(m.metrics.accuracy * 100) }}%</td>
+          <td>{{ '%.2f'|format(m.metrics.precision * 100) }}%</td>
+          <td>{{ '%.2f'|format(m.metrics.recall * 100) }}%</td>
+          <td>{{ '%.2f'|format(m.metrics.f1 * 100) }}%</td>
+          <td class="small" style="color:var(--muted)">{{ m.train_time_s }}s</td>
+          <td>
+            {% if key == meta.best_model_key %}
+            <span class="badge-risk risk-Low">ACTIVE MODEL</span>
+            {% else %}
+            <span class="badge-risk risk-Medium">BENCHMARK</span>
+            {% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+
+<div class="card-c mb-4">
+  <div class="section-title"><i class="bi bi-thermometer-half"></i> Threat Heatmap (weekday &times; hour)</div>
+  <div id="heatmap" class="heat-grid"></div>
+  <div class="small mt-2" style="color:var(--muted)">Darker green = quiet, red = elevated threat detections.</div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-7">
+    <div class="card-c h-100">
+      <div class="d-flex align-items-center mb-2">
+        <div class="section-title mb-0"><i class="bi bi-list-check"></i> Recent Detection History</div>
+        <a class="btn btn-ghost btn-sm ms-auto" href="{{ url_for('history') }}">View All</a>
+      </div>
+      <div class="table-responsive">
+        <table class="table-c">
+          <thead><tr><th>#</th><th>Source</th><th>Threat</th><th>Score</th><th>Risk</th><th>Time</th></tr></thead>
+          <tbody>
+            {% for r in latest %}
+            <tr>
+              <td>{{ r.id }}</td>
+              <td class="text-truncate" style="max-width:140px">{{ r.source }}</td>
+              <td><a href="{{ url_for('attack_details', label=r.label) }}">{{ r.label }}</a></td>
+              <td>{{ '%.1f'|format(r.confidence) }}%</td>
+              <td><span class="badge-risk risk-{{ r.risk }}">{{ r.risk }}</span></td>
+              <td class="small" style="color:var(--muted)">{{ r.created_at }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="6" class="text-center py-4" style="color:var(--muted)">
+              No detections yet - <a href="{{ url_for('upload') }}">upload a dataset</a> to begin.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="card-c h-100">
+      <div class="d-flex align-items-center mb-2">
+        <div class="section-title mb-0"><i class="bi bi-shield-exclamation"></i> Simulated Automated Responses</div>
+        <a class="btn btn-ghost btn-sm ms-auto" href="{{ url_for('responses') }}">Log</a>
+      </div>
+      {% for resp in latest_responses %}
+      <div class="py-2" style="border-bottom:1px solid rgba(140,160,190,.10)">
+        <div class="d-flex align-items-center gap-2">
+          <span class="badge-risk risk-{{ resp.risk_severity }}">{{ resp.risk_severity }}</span>
+          <b class="small">{{ resp.threat_category }}</b>
+          <span class="small ms-auto" style="color:var(--muted)">{{ resp.created_at[11:16] }}</span>
+        </div>
+        <div class="small mt-1" style="color:var(--muted)">{{ resp.recommended_action }}</div>
+      </div>
+      {% else %}
+      <div class="small mb-3" style="color:var(--muted)">No simulated alerts triggered yet.</div>
+      {% endfor %}
+
+      <div class="section-title mt-3"><i class="bi bi-clock-history"></i> Recent Activity</div>
+      {% for a in recent[:4] %}
+      <div class="d-flex gap-2 py-1" style="border-bottom:1px solid rgba(140,160,190,.08)">
+        <i class="bi bi-dot" style="color:var(--neon)"></i>
+        <div class="small flex-grow-1">{{ a.action }}</div>
+        <div class="small" style="color:var(--muted);white-space:nowrap">{{ a.created_at[11:16] }}</div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const dist = {{ distribution | tojson }};
+const labels = dist.map(d => d.label);
+const values = dist.map(d => d.c);
+const palette = {
+  "BENIGN":"#00e676","DDoS":"#ff1744","DoS":"#ff6d00","PortScan":"#ffd600",
+  "Brute Force":"#ff8f3d","Bot":"#e040fb","Web Attack":"#22d3ee"
+};
+const colors = labels.map(l => palette[l] || "#8ea3c0");
+const hasData = values.length > 0;
+
+new Chart(document.getElementById("pieChart"), {
+  type: "doughnut",
+  data: { labels: hasData ? labels : ["No data"],
+          datasets: [{ data: hasData ? values : [1], backgroundColor: hasData ? colors : ["#22304a"], borderWidth: 0 }] },
+  options: { maintainAspectRatio: false, cutout: "62%", plugins: { legend: { position: "bottom" } } }
+});
+
+new Chart(document.getElementById("barChart"), {
+  type: "bar",
+  data: { labels: hasData ? labels : ["No data"],
+          datasets: [{ label: "Detections", data: hasData ? values : [0], backgroundColor: hasData ? colors : ["#22304a"], borderRadius: 7 }] },
+  options: { maintainAspectRatio: false, plugins: { legend: { display: false } },
+             scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
+});
+
+new Chart(document.getElementById("lineChart"), {
+  type: "line",
+  data: {
+    labels: {{ months | tojson }},
+    datasets: [
+      { label: "Threats", data: {{ month_attacks | tojson }}, borderColor: "#ff1744",
+        backgroundColor: "rgba(255,23,68,.18)", fill: true, tension: .4, pointRadius: 4 },
+      { label: "Normal", data: {{ month_normal | tojson }}, borderColor: "#00e676",
+        backgroundColor: "rgba(0,230,118,.15)", fill: true, tension: .4, pointRadius: 4 }
+    ]
+  },
+  options: { maintainAspectRatio: false, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
+});
+
+fetch("/api/stats").then(r => r.json()).then(d => {
+  const order = ["Low","Medium","High","Critical"];
+  new Chart(document.getElementById("areaChart"), {
+    type: "polarArea",
+    data: { labels: order,
+      datasets: [{ data: order.map(k => d.risks[k] || 0),
+        backgroundColor: ["rgba(0,230,118,.55)","rgba(255,214,0,.55)","rgba(255,109,0,.55)","rgba(255,23,68,.55)"] }] },
+    options: { maintainAspectRatio: false, plugins: { legend: { position: "bottom" } } }
+  });
+});
+
+fetch("/api/heatmap").then(r => r.json()).then(d => {
+  const days = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
+  const max = Math.max(1, ...d.grid.flat());
+  let html = "";
+  d.grid.forEach((row, i) => {
+    html += `<div style="color:var(--muted);align-self:center">${days[i]}</div>`;
+    row.forEach(v => {
+      const t = v / max;
+      const bg = v === 0 ? "rgba(140,160,190,.10)"
+        : `rgba(${Math.round(255 * t)}, ${Math.round(230 * (1 - t) + 40)}, 90, ${.25 + .7 * t})`;
+      html += `<div class="heat-cell" title="${v} threats" style="background:${bg}"></div>`;
+    });
+  });
+  document.getElementById("heatmap").innerHTML = html;
+});
+</script>
+{% endblock %}

@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}Detection History - QYVERNA AI{% endblock %}
+{% block heading %}Prediction History{% endblock %}
+{% block content %}
+<div class="card-c mb-3">
+  <div class="section-title"><i class="bi bi-funnel"></i> Search &amp; filter</div>
+  <form class="row g-2" method="get">
+    <div class="col-md-3">
+      <input class="form-c" name="q" value="{{ q }}" placeholder="Search source / label / IP">
+    </div>
+    <div class="col-md-2">
+      <select class="form-c" name="label">
+        <option value="">All attack types</option>
+        {% for c in attack_classes %}
+        <option value="{{ c }}" {{ 'selected' if label == c }}>{{ c }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2">
+      <select class="form-c" name="risk">
+        <option value="">All risk levels</option>
+        {% for r in ['Low','Medium','High','Critical'] %}
+        <option value="{{ r }}" {{ 'selected' if risk == r }}>{{ r }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2"><input class="form-c" type="date" name="from" value="{{ date_from }}"></div>
+    <div class="col-md-2"><input class="form-c" type="date" name="to" value="{{ date_to }}"></div>
+    <div class="col-md-1 d-grid"><button class="btn-neon"><i class="bi bi-search"></i></button></div>
+  </form>
+</div>
+
+<div class="card-c">
+  <div class="d-flex align-items-center mb-2">
+    <div class="section-title mb-0"><i class="bi bi-clock-history"></i> {{ rows|length }} record(s)</div>
+    <div class="ms-auto d-flex gap-2">
+      <a class="btn btn-ghost btn-sm" href="{{ url_for('generate_report', kind='csv') }}"><i class="bi bi-filetype-csv"></i> CSV</a>
+      <a class="btn btn-ghost btn-sm" href="{{ url_for('generate_report', kind='pdf') }}"><i class="bi bi-file-earmark-pdf"></i> PDF</a>
+      <a class="btn btn-ghost btn-sm" href="{{ url_for('history') }}">Reset</a>
+    </div>
+  </div>
+  <div class="table-responsive">
+    <table class="table-c">
+      <thead><tr><th>#</th><th>Date</th><th>Source</th><th>Attack</th><th>Confidence</th><th>Risk</th><th>Source IP</th></tr></thead>
+      <tbody>
+      {% for r in rows %}
+        <tr>
+          <td>{{ r.id }}</td>
+          <td class="small" style="color:var(--muted)">{{ r.created_at }}</td>
+          <td class="text-truncate" style="max-width:180px">{{ r.source }}</td>
+          <td><a href="{{ url_for('attack_details', label=r.label) }}">{{ r.label }}</a></td>
+          <td>{{ '%.1f'|format(r.confidence) }}%</td>
+          <td><span class="badge-risk risk-{{ r.risk }}">{{ r.risk }}</span></td>
+          <td class="small">{{ r.src_ip or '-' }}</td>
+        </tr>
+      {% else %}
+        <tr><td colspan="7" class="text-center py-4" style="color:var(--muted)">No records match your filters.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

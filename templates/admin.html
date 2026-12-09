@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+{% block title %}Admin Panel - QYVERNA AI{% endblock %}
+{% block heading %}Admin Panel{% endblock %}
+{% block content %}
+<div class="row g-3 mb-3">
+  {% for icon, cls, value, label in [
+      ('bi-people','cyan', stats.users, 'Users'),
+      ('bi-folder2-open','', stats.uploads, 'Uploads'),
+      ('bi-cpu','', stats.predictions, 'Predictions'),
+      ('bi-bug-fill','red', stats.attacks, 'Threats'),
+      ('bi-shield-exclamation','amber', stats.responses, 'Sim. Alerts'),
+      ('bi-file-earmark','amber', stats.reports, 'Reports')] %}
+  <div class="col-6 col-lg">
+    <div class="card-c stat-card">
+      <div class="stat-icon {{ cls }} mb-2"><i class="bi {{ icon }}"></i></div>
+      <div class="stat-value">{{ value }}</div>
+      <div class="stat-label">{{ label }}</div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-lg-8">
+    <div class="card-c h-100">
+      <div class="section-title"><i class="bi bi-people"></i> Manage users</div>
+      <div class="table-responsive">
+        <table class="table-c">
+          <thead><tr><th>#</th><th>Username</th><th>Email</th><th>Role</th><th>Predictions</th><th>Joined</th><th></th></tr></thead>
+          <tbody>
+          {% for u in users %}
+            <tr>
+              <td>{{ u.id }}</td>
+              <td>{{ u.username }}</td>
+              <td class="small">{{ u.email }}</td>
+              <td><span class="badge-risk {{ 'risk-Critical' if u.role == 'admin' else 'risk-Low' }}">{{ u.role }}</span></td>
+              <td>{{ u.predictions }}</td>
+              <td class="small" style="color:var(--muted)">{{ u.created_at }}</td>
+              <td class="d-flex gap-1">
+                <a class="btn btn-ghost btn-sm" title="Toggle role"
+                   href="{{ url_for('change_role', user_id=u.id, role='user' if u.role == 'admin' else 'admin') }}">
+                   <i class="bi bi-arrow-left-right"></i></a>
+                <a class="btn btn-ghost btn-sm" style="color:#ff5c7c"
+                   href="{{ url_for('delete_user', user_id=u.id) }}"
+                   onclick="return confirm('Delete this user and all their data?')"><i class="bi bi-trash"></i></a>
+              </td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="card-c h-100">
+      <div class="section-title"><i class="bi bi-pie-chart"></i> System-wide detections</div>
+      <div class="chart-box" style="height:260px"><canvas id="adminChart"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-7">
+    <div class="card-c h-100">
+      <div class="section-title"><i class="bi bi-file-earmark"></i> All reports</div>
+      <div class="table-responsive" style="max-height:320px;overflow:auto">
+        <table class="table-c">
+          <thead><tr><th>#</th><th>User</th><th>File</th><th>Type</th><th></th></tr></thead>
+          <tbody>
+          {% for r in reports %}
+            <tr>
+              <td>{{ r.id }}</td><td>{{ r.username }}</td>
+              <td class="text-truncate small" style="max-width:220px">{{ r.filename }}</td>
+              <td><span class="badge-risk risk-Low">{{ r.kind|upper }}</span></td>
+              <td class="d-flex gap-1">
+                <a class="btn btn-ghost btn-sm" href="{{ url_for('download_report', filename=r.filename) }}"><i class="bi bi-download"></i></a>
+                <a class="btn btn-ghost btn-sm" style="color:#ff5c7c" href="{{ url_for('delete_report', report_id=r.id) }}"
+                   onclick="return confirm('Delete this report?')"><i class="bi bi-trash"></i></a>
+              </td>
+            </tr>
+          {% else %}
+            <tr><td colspan="5" class="text-center py-4" style="color:var(--muted)">No reports yet.</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="card-c h-100">
+      <div class="section-title"><i class="bi bi-clock-history"></i> System activity</div>
+      <div style="max-height:320px;overflow:auto">
+        {% for a in activities %}
+        <div class="d-flex gap-2 py-2" style="border-bottom:1px solid rgba(140,160,190,.10)">
+          <i class="bi bi-dot" style="color:var(--neon)"></i>
+          <div class="small flex-grow-1"><b>{{ a.username or 'system' }}</b> - {{ a.action }}</div>
+          <div class="small" style="color:var(--muted);white-space:nowrap">{{ a.created_at[5:16] }}</div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const dist = {{ distribution | tojson }};
+const palette = {"BENIGN":"#00e676","DDoS":"#ff1744","DoS":"#ff6d00","PortScan":"#ffd600",
+  "Brute Force":"#ff8f3d","Bot":"#e040fb","Web Attack":"#22d3ee"};
+new Chart(document.getElementById("adminChart"), {
+  type: "doughnut",
+  data: { labels: dist.length ? dist.map(d => d.label) : ["No data"],
+          datasets: [{ data: dist.length ? dist.map(d => d.c) : [1],
+            backgroundColor: dist.length ? dist.map(d => palette[d.label] || "#8ea3c0") : ["#22304a"],
+            borderWidth: 0 }] },
+  options: { maintainAspectRatio: false, cutout: "60%", plugins: { legend: { position: "bottom" } } }
+});
+</script>
+{% endblock %}

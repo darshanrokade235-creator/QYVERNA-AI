@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}Upload Dataset - QYVERNA AI{% endblock %}
+{% block heading %}Upload Dataset{% endblock %}
+{% block content %}
+<div class="row g-3">
+  <div class="col-lg-5">
+    <div class="card-c">
+      <div class="section-title"><i class="bi bi-cloud-arrow-up"></i> Upload network traffic CSV</div>
+      <form method="post" enctype="multipart/form-data" data-loading>
+        <input class="form-c mb-3" type="file" name="file" accept=".csv" required>
+        <button class="btn-neon w-100"><i class="bi bi-upload"></i> Upload &amp; Validate</button>
+      </form>
+      <div class="small mt-3" style="color:var(--muted)">
+        Accepted: <b>.csv</b> up to 64&nbsp;MB. CIC-IDS2017 headers are normalised automatically;
+        missing feature columns are imputed via the fitted pipeline. A synthetic fallback sample
+        is available at <code>dataset/processed/synthetic_cicids2017_sample.csv</code>.
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-7">
+    <div class="card-c h-100">
+      <div class="section-title"><i class="bi bi-archive"></i> Your uploads</div>
+      <div class="table-responsive">
+        <table class="table-c">
+          <thead><tr><th>#</th><th>File</th><th>Rows</th><th>Uploaded</th><th></th></tr></thead>
+          <tbody>
+          {% for u in history %}
+            <tr>
+              <td>{{ u.id }}</td>
+              <td class="text-truncate" style="max-width:200px">{{ u.filename }}</td>
+              <td>{{ u.rows_count }}</td>
+              <td class="small" style="color:var(--muted)">{{ u.created_at }}</td>
+              <td><a class="btn-neon btn-sm" href="{{ url_for('prediction', upload_id=u.id) }}"
+                     onclick="showLoader()"><i class="bi bi-play-fill"></i> Analyse</a></td>
+            </tr>
+          {% else %}
+            <tr><td colspan="5" class="text-center py-4" style="color:var(--muted)">No uploads yet.</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% if preview %}
+<div class="card-c mt-3">
+  <div class="section-title"><i class="bi bi-table"></i> Data preview (first 10 rows / 14 columns)</div>
+  <div class="table-responsive">
+    <table class="table-c">
+      <thead><tr>{% for c in columns %}<th>{{ c }}</th>{% endfor %}</tr></thead>
+      <tbody>
+        {% for row in preview %}
+        <tr>{% for cell in row %}<td class="small">{{ cell[:18] }}</td>{% endfor %}</tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <a class="btn-neon d-inline-block mt-3" href="{{ url_for('prediction', upload_id=upload_id) }}" onclick="showLoader()">
+    <i class="bi bi-cpu"></i> Run AI Detection
+  </a>
+</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,155 @@
+{% extends "base.html" %}
+{% block title %}Models &amp; Metrics - QYVERNA AI{% endblock %}
+{% block heading %}ML Models &amp; Evaluation Metrics{% endblock %}
+{% block content %}
+
+{% if not meta %}
+<div class="card-c text-center py-5">
+  <div class="stat-icon amber mx-auto mb-3" style="width:60px;height:60px;font-size:24px"><i class="bi bi-cpu"></i></div>
+  <h5>No trained model found</h5>
+  <p class="small" style="color:var(--muted)">Run <code>python train_model.py</code> or click below to train Random Forest, Decision Tree, and Logistic Regression.</p>
+  <form method="post" action="{{ url_for('retrain') }}" data-loading>
+    <button class="btn-neon"><i class="bi bi-arrow-repeat"></i> Train Phase 1 Models</button>
+  </form>
+</div>
+{% else %}
+
+{% if meta.get('dataset_info') %}
+<div class="alert alert-{{ 'warning' if meta.dataset_info.is_synthetic else 'success' }} mb-3" role="alert">
+  <div class="small">
+    <b>Dataset Provenance ({{ meta.dataset_info.dataset_type }}):</b> {{ meta.dataset_info.dataset_note }}
+    <br>
+    Raw rows: <b>{{ meta.dataset_info.raw_rows }}</b> &middot;
+    Duplicates removed: <b>{{ meta.dataset_info.duplicates_removed }}</b> &middot;
+    Missing/Inf cells handled: <b>{{ meta.dataset_info.missing_or_inf_cells }}</b> &middot;
+    Cleaned rows: <b>{{ meta.dataset_info.cleaned_rows }}</b> (Train: {{ meta.train_samples }}, Test: {{ meta.test_samples }})
+  </div>
+</div>
+{% endif %}
+
+<div class="row g-3 mb-3">
+  {% for key, lbl, icon in [('accuracy','Accuracy','bi-bullseye'),('precision','Precision','bi-crosshair'),
+                            ('recall','Recall','bi-search'),('f1','F1-Score','bi-award')] %}
+  <div class="col-6 col-lg-3">
+    <div class="card-c stat-card">
+      <div class="stat-icon mb-2"><i class="bi {{ icon }}"></i></div>
+      <div class="stat-value">{{ '%.2f'|format(meta.metrics[key] * 100) }}%</div>
+      <div class="stat-label">{{ lbl }} ({{ meta.get('best_model_name', 'Best') }})</div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+<div class="card-c mb-3 d-flex flex-wrap align-items-center gap-3">
+  <div class="small" style="color:var(--muted)">
+    Active Model: <b style="color:var(--text)">{{ meta.get('best_model_name', 'Random Forest') }}</b> &middot;
+    Samples: <b style="color:var(--text)">{{ meta.n_samples }}</b> &middot;
+    Classes: <b style="color:var(--text)">{{ meta.classes|length }}</b> &middot;
+    Trained: <b style="color:var(--text)">{{ meta.trained_at }}</b>
+  </div>
+  <form class="ms-auto" method="post" action="{{ url_for('retrain') }}" data-loading>
+    <button class="btn-neon"><i class="bi bi-arrow-repeat"></i> Retrain All Models</button>
+  </form>
+</div>
+
+{% if meta.get('models') %}
+<div class="card-c mb-3">
+  <div class="section-title"><i class="bi bi-table"></i> Phase 1 Model Comparison (Leak-Free Stratified Evaluation)</div>
+  <div class="table-responsive">
+    <table class="table-c">
+      <thead><tr><th>Model</th><th>Description</th><th>Accuracy</th><th>Precision</th><th>Recall</th><th>F1-Score</th><th>Macro F1</th><th>Train Time</th></tr></thead>
+      <tbody>
+      {% for key, m in meta.models.items() %}
+        <tr>
+          <td class="fw-bold" style="color:{{ 'var(--neon)' if key == meta.best_model_key else 'var(--text)' }}">
+            {{ m.display_name }} {% if key == meta.best_model_key %}<span class="badge-risk risk-Low ms-1">ACTIVE</span>{% endif %}
+          </td>
+          <td class="small" style="color:var(--muted)">{{ m.description }}</td>
+          <td>{{ '%.2f'|format(m.metrics.accuracy * 100) }}%</td>
+          <td>{{ '%.2f'|format(m.metrics.precision * 100) }}%</td>
+          <td>{{ '%.2f'|format(m.metrics.recall * 100) }}%</td>
+          <td>{{ '%.2f'|format(m.metrics.f1 * 100) }}%</td>
+          <td>{{ '%.2f'|format(m.metrics.macro_f1 * 100) }}%</td>
+          <td class="small">{{ m.train_time_s }}s</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+
+<div class="row g-3 mb-3">
+  <div class="col-lg-6">
+    <div class="card-c h-100">
+      <div class="section-title"><i class="bi bi-bar-chart-steps"></i> Feature importance ({{ meta.get('best_model_name', 'Best Model') }})</div>
+      <div class="chart-box" style="height:340px"><canvas id="fiChart"></canvas></div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="card-c h-100">
+      <div class="section-title"><i class="bi bi-graph-up"></i> ROC curve (one-vs-rest)</div>
+      <div class="chart-box" style="height:340px"><canvas id="rocChart"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-lg-6">
+    <div class="card-c h-100">
+      <div class="section-title"><i class="bi bi-grid-3x3"></i> Confusion matrix</div>
+      <img class="img-fluid rounded" src="{{ url_for('static', filename='images/confusion_matrix.png') }}" alt="Confusion matrix">
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="card-c h-100">
+      <div class="section-title"><i class="bi bi-pie-chart"></i> Dataset class distribution</div>
+      <div class="chart-box" style="height:300px"><canvas id="dsChart"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<div class="card-c">
+  <div class="section-title"><i class="bi bi-bar-chart-line"></i> Multi-Model Metric Comparison</div>
+  <img class="img-fluid rounded" src="{{ url_for('static', filename='images/model_comparison.png') }}" alt="Model comparison chart">
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+{% if meta %}
+<script>
+const fi = {{ meta.feature_importance | tojson }};
+new Chart(document.getElementById("fiChart"), {
+  type: "bar",
+  data: { labels: Object.keys(fi), datasets: [{ data: Object.values(fi),
+          backgroundColor: "#00e676", borderRadius: 6 }] },
+  options: { indexAxis: "y", maintainAspectRatio: false, plugins: { legend: { display: false } } }
+});
+
+const roc = {{ meta.roc | tojson }};
+const rocColors = ["#00e676","#ff1744","#ff6d00","#ffd600","#ff8f3d","#e040fb","#22d3ee"];
+new Chart(document.getElementById("rocChart"), {
+  type: "line",
+  data: { datasets: Object.keys(roc).map((k, i) => ({
+      label: k + " (AUC " + roc[k].auc + ")",
+      data: roc[k].fpr.map((x, j) => ({ x: x, y: roc[k].tpr[j] })),
+      borderColor: rocColors[i % rocColors.length], pointRadius: 0, tension: .25 })) },
+  options: { maintainAspectRatio: false, parsing: false,
+    scales: { x: { type: "linear", min: 0, max: 1, title: { display: true, text: "False Positive Rate" } },
+              y: { min: 0, max: 1, title: { display: true, text: "True Positive Rate" } } },
+    plugins: { legend: { labels: { boxWidth: 10, font: { size: 10 } } } } }
+});
+
+const ds = {{ meta.class_distribution | tojson }};
+const palette = {"BENIGN":"#00e676","DDoS":"#ff1744","DoS":"#ff6d00","PortScan":"#ffd600",
+  "Brute Force":"#ff8f3d","Bot":"#e040fb","Web Attack":"#22d3ee"};
+new Chart(document.getElementById("dsChart"), {
+  type: "pie",
+  data: { labels: Object.keys(ds), datasets: [{ data: Object.values(ds),
+          backgroundColor: Object.keys(ds).map(k => palette[k] || "#8ea3c0"), borderWidth: 0 }] },
+  options: { maintainAspectRatio: false, plugins: { legend: { position: "bottom" } } }
+});
+</script>
+{% endif %}
+{% endblock %}

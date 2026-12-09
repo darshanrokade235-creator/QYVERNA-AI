@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}{{ info.name }} - QYVERNA AI{% endblock %}
+{% block heading %}Threat Intelligence &amp; Details{% endblock %}
+{% block content %}
+<div class="row g-3">
+  <div class="col-lg-3">
+    <div class="card-c">
+      <div class="section-title"><i class="bi bi-list-ul"></i> Attack classes</div>
+      {% for key, a in all_attacks.items() %}
+      <a class="nav-link-c {{ 'active' if key == label }}" href="{{ url_for('attack_details', label=key) }}">
+        <span style="width:9px;height:9px;border-radius:50%;background:{{ a.color }};display:inline-block"></span>
+        <span class="flex-grow-1">{{ a.name }}</span>
+        <span class="small" style="color:var(--muted)">{{ counts[key] }}</span>
+      </a>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="col-lg-9">
+    <div class="card-c mb-3">
+      <div class="d-flex align-items-center gap-3 flex-wrap">
+        <div class="stat-icon {{ 'red' if info.severity in ['Critical','High'] else 'amber' }}"
+             style="width:56px;height:56px;font-size:24px"><i class="bi bi-bug-fill"></i></div>
+        <div>
+          <h4 class="mb-1 fw-bold" style="color:{{ info.color }}">{{ info.name }}</h4>
+          <div class="d-flex gap-2">
+            <span class="badge-risk risk-{{ info.risk }}">Severity: {{ info.severity }}</span>
+            <span class="badge-risk risk-Low">Detections: {{ counts[label] }}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="row g-3">
+      <div class="col-md-6">
+        <div class="card-c h-100">
+          <div class="section-title"><i class="bi bi-info-circle"></i> Description</div>
+          <p class="small mb-0">{{ info.description }}</p>
+        </div>
+      </div>
+      <div class="col-md-6">
+        <div class="card-c h-100">
+          <div class="section-title"><i class="bi bi-exclamation-triangle"></i> Possible damage</div>
+          <p class="small mb-0">{{ info.damage }}</p>
+        </div>
+      </div>
+      <div class="col-md-6">
+        <div class="card-c h-100">
+          <div class="section-title"><i class="bi bi-shield-check"></i> Prevention tips</div>
+          <ul class="small mb-0 ps-3">
+            {% for tip in info.prevention %}<li class="mb-1">{{ tip }}</li>{% endfor %}
+          </ul>
+        </div>
+      </div>
+      <div class="col-md-6">
+        <div class="card-c h-100" style="border-color:rgba(255,23,68,.35)">
+          <div class="section-title"><i class="bi bi-lightning-charge"></i> Recommended action</div>
+          <p class="small mb-0" style="color:var(--neon)">{{ info.action }}</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

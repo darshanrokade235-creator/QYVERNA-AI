@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Login - QYVERNA AI{% endblock %}
+{% block content %}
+<div class="auth-wrap">
+  <div class="auth-card card-c">
+    <div class="text-center mb-4">
+      <div class="brand-logo mx-auto mb-2" style="width:56px;height:56px;font-size:26px"><i class="bi bi-shield-lock-fill"></i></div>
+      <h4 class="fw-bold mb-1">QYVERNA AI</h4>
+      <div class="small" style="color:var(--muted)">Sign in to the Cyber Threat Detection &amp; Response Console</div>
+    </div>
+    <form method="post" data-loading>
+      <label class="small mb-1">Username or Email</label>
+      <input class="form-c mb-3" name="username" required autofocus placeholder="analyst or analyst@mail.com">
+      <label class="small mb-1">Password</label>
+      <input class="form-c mb-3" type="password" name="password" required placeholder="••••••••">
+      <button class="btn-neon w-100"><i class="bi bi-box-arrow-in-right"></i> Login</button>
+    </form>
+    <div class="text-center small mt-3" style="color:var(--muted)">
+      No account? <a href="{{ url_for('register') }}">Register here</a> &middot; <a href="{{ url_for('index') }}">Home</a>
+    </div>
+  </div>
+</div>
+{% endblock %}
