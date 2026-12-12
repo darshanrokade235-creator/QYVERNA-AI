@@ -128,7 +128,7 @@ def save_evaluation_plots(
 ):
     """Render confusion matrix, feature importance, ROC curve, and model comparison PNGs."""
     ensure_dirs()
-    out = Config.STATIC_IMG_DIR
+    out = Config.WRITABLE_STATIC_IMG_DIR
 
     # 1. Confusion Matrix
     cm = np.asarray(best_eval["confusion_matrix"])

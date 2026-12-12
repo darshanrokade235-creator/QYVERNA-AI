@@ -8,6 +8,8 @@ database/*.db
 uploads/*
 reports/*
 models/*.pkl
+!models/model.pkl
+!models/model_meta.pkl
 dataset/*.csv
 dataset/raw/*.csv
 dataset/processed/*.csv

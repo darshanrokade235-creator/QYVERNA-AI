@@ -151,7 +151,7 @@ def train_and_evaluate_all(min_class_samples: int = 10) -> dict:
         best_model_name=best_eval["display_name"],
     )
 
-    joblib.dump(best_model, Config.MODEL_PATH)
+    joblib.dump(best_model, Config.MODEL_PATH, compress=3)
     meta = {
         "platform": Config.APP_NAME,
         "phase": Config.PHASE,

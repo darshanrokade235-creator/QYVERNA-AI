@@ -43,13 +43,16 @@ from src.preprocessing import FEATURES
 # App setup + logging
 # --------------------------------------------------------------------------
 ensure_dirs()
+_log_handlers: list[logging.Handler] = [logging.StreamHandler()]
+if not Config.IS_VERCEL:
+    try:
+        _log_handlers.insert(0, logging.FileHandler(Config.LOG_PATH, encoding="utf-8"))
+    except OSError:
+        pass
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
-    handlers=[
-        logging.FileHandler(os.path.join(Config.BASE_DIR, "app.log"), encoding="utf-8"),
-        logging.StreamHandler(),
-    ],
+    handlers=_log_handlers,
 )
 log = logging.getLogger("qyverna.app")
 
@@ -60,6 +63,13 @@ app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 app.permanent_session_lifetime = timedelta(hours=8)
 
 db.init_db()
+
+
+@app.before_request
+def _ensure_runtime_db():
+    """Ensure SQLite schema exists if a serverless /tmp directory was recycled."""
+    if not db.using_mysql() and not os.path.exists(Config.SQLITE_PATH):
+        db.init_db()
 
 
 # --------------------------------------------------------------------------
@@ -377,6 +387,7 @@ def upload():
 
         safe = secure_filename(file.filename)
         stored = f"{uid}_{int(time.time())}_{safe}"
+        ensure_dirs()
         path = os.path.join(Config.UPLOAD_DIR, stored)
         with open(path, "wb") as fh:
             fh.write(raw)
@@ -428,6 +439,9 @@ def prediction(upload_id=None):
         if not up:
             abort(404)
         path = os.path.join(Config.UPLOAD_DIR, up["stored_name"])
+        if not os.path.exists(path):
+            flash("Uploaded file is no longer available on this server instance. Please upload it again.", "warning")
+            return redirect(url_for("upload"))
         try:
             df = pd.read_csv(path, low_memory=False)
             source = up["filename"]
@@ -582,6 +596,10 @@ def generate_report(kind):
 @app.route("/report/download/<path:filename>")
 @login_required
 def download_report(filename):
+    path = os.path.join(Config.REPORT_DIR, filename)
+    if not os.path.exists(path):
+        flash("Report file is no longer available on this server instance. Please regenerate it.", "warning")
+        return redirect(url_for("report"))
     return send_from_directory(Config.REPORT_DIR, filename, as_attachment=True)
 
 
@@ -844,7 +862,7 @@ def err_500(e):
         render_template(
             "error.html",
             code=500,
-            message="An internal error occurred. Check app.log.",
+            message="An internal error occurred. Check application logs.",
         ),
         500,
     )

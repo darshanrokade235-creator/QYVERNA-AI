@@ -7,8 +7,11 @@ Database:
     variables.
 """
 import os
+import tempfile
 
 BASE_DIR = os.path.abspath(os.path.dirname(__file__))
+IS_VERCEL = bool(os.environ.get("VERCEL") or os.environ.get("VERCEL_ENV"))
+RUNTIME_DIR = os.path.join(tempfile.gettempdir(), "qyverna") if IS_VERCEL else BASE_DIR
 
 
 class Config:
@@ -16,21 +19,34 @@ class Config:
     APP_NAME = "QYVERNA AI"
     APP_SUBTITLE = "CYBER THREAT DETECTION & RESPONSE"
     PHASE = "Phase 1"
+    IS_VERCEL = IS_VERCEL
     SECRET_KEY = os.environ.get("SECRET_KEY", "qyverna-ai-dev-secret-change-in-prod")
-    DEBUG = os.environ.get("FLASK_DEBUG", "1") == "1"
+    DEBUG = os.environ.get("FLASK_DEBUG", "0" if IS_VERCEL else "1") == "1"
 
     # ---------------- Paths ----------------
     BASE_DIR = BASE_DIR
-    MODEL_DIR = os.path.join(BASE_DIR, "models")
+    RUNTIME_DIR = RUNTIME_DIR
+    BUNDLED_MODEL_DIR = os.path.join(BASE_DIR, "models")
+    BUNDLED_MODEL_PATH = os.path.join(BUNDLED_MODEL_DIR, "model.pkl")
+    BUNDLED_META_PATH = os.path.join(BUNDLED_MODEL_DIR, "model_meta.pkl")
+
+    MODEL_DIR = os.path.join(RUNTIME_DIR, "models")
     MODEL_PATH = os.path.join(MODEL_DIR, "model.pkl")
     META_PATH = os.path.join(MODEL_DIR, "model_meta.pkl")
+
     DATASET_DIR = os.path.join(BASE_DIR, "dataset")
     DATASET_RAW_DIR = os.path.join(DATASET_DIR, "raw")
-    DATASET_PROCESSED_DIR = os.path.join(DATASET_DIR, "processed")
-    UPLOAD_DIR = os.path.join(BASE_DIR, "uploads")
-    REPORT_DIR = os.path.join(BASE_DIR, "reports")
-    DATABASE_DIR = os.path.join(BASE_DIR, "database")
+    BUNDLED_DATASET_PROCESSED_DIR = os.path.join(DATASET_DIR, "processed")
+    DATASET_PROCESSED_DIR = os.path.join(RUNTIME_DIR, "dataset", "processed")
+
+    UPLOAD_DIR = os.path.join(RUNTIME_DIR, "uploads")
+    REPORT_DIR = os.path.join(RUNTIME_DIR, "reports")
+    DATABASE_DIR = os.path.join(RUNTIME_DIR, "database")
     STATIC_IMG_DIR = os.path.join(BASE_DIR, "static", "images")
+    WRITABLE_STATIC_IMG_DIR = (
+        os.path.join(RUNTIME_DIR, "static_images") if IS_VERCEL else STATIC_IMG_DIR
+    )
+    LOG_PATH = os.path.join(RUNTIME_DIR, "app.log")
 
     ALLOWED_EXTENSIONS = {"csv"}
     MAX_CONTENT_LENGTH = 64 * 1024 * 1024  # 64 MB uploads
@@ -68,12 +84,10 @@ class Config:
 def ensure_dirs():
     for d in (
         Config.MODEL_DIR,
-        Config.DATASET_DIR,
-        Config.DATASET_RAW_DIR,
         Config.DATASET_PROCESSED_DIR,
         Config.UPLOAD_DIR,
         Config.REPORT_DIR,
         Config.DATABASE_DIR,
-        Config.STATIC_IMG_DIR,
+        Config.WRITABLE_STATIC_IMG_DIR,
     ):
         os.makedirs(d, exist_ok=True)

@@ -7,6 +7,7 @@ structured risk analysis and simulated defensive response metadata.
 """
 import logging
 import os
+from typing import Optional
 
 import joblib
 import numpy as np
@@ -23,21 +24,37 @@ _model = None
 _meta = None
 
 
+def _resolve_model_path() -> Optional[str]:
+    for path in (Config.MODEL_PATH, Config.BUNDLED_MODEL_PATH):
+        if path and os.path.exists(path):
+            return path
+    return None
+
+
+def _resolve_meta_path() -> Optional[str]:
+    for path in (Config.META_PATH, Config.BUNDLED_META_PATH):
+        if path and os.path.exists(path):
+            return path
+    return None
+
+
 def model_exists() -> bool:
-    return os.path.exists(Config.MODEL_PATH)
+    return _resolve_model_path() is not None
 
 
 def load_model(force: bool = False):
     """Lazy-load (and cache) the trained pipeline + metadata."""
     global _model, _meta
     if _model is None or force:
-        if not model_exists():
+        model_path = _resolve_model_path()
+        if not model_path:
             raise FileNotFoundError(
                 "models/model.pkl not found. Run: python train_model.py"
             )
-        _model = joblib.load(Config.MODEL_PATH)
-        _meta = joblib.load(Config.META_PATH) if os.path.exists(Config.META_PATH) else {}
-        log.info("Model loaded from %s", Config.MODEL_PATH)
+        meta_path = _resolve_meta_path()
+        _model = joblib.load(model_path)
+        _meta = joblib.load(meta_path) if meta_path else {}
+        log.info("Model loaded from %s", model_path)
     return _model, _meta
 
 
@@ -46,7 +63,8 @@ def get_meta() -> dict:
     try:
         _, meta = load_model()
         return meta or {}
-    except FileNotFoundError:
+    except Exception as exc:
+        log.warning("Could not load model metadata: %s", exc)
         return {}
 
 

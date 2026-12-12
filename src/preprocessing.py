@@ -249,9 +249,15 @@ def load_training_dataset(min_class_samples: int = 10) -> tuple[pd.DataFrame, di
 
     # Fallback: synthetic development dataset (transparently labeled as synthetic)
     synth_path = os.path.join(Config.DATASET_PROCESSED_DIR, "synthetic_cicids2017_sample.csv")
+    bundled_synth_path = os.path.join(
+        Config.BUNDLED_DATASET_PROCESSED_DIR, "synthetic_cicids2017_sample.csv"
+    )
     if os.path.exists(synth_path):
         log.warning("No genuine CSV in dataset/raw/ - loading synthetic fallback: %s", synth_path)
         raw_df = pd.read_csv(synth_path, low_memory=False)
+    elif os.path.exists(bundled_synth_path):
+        log.warning("No genuine CSV in dataset/raw/ - loading synthetic fallback: %s", bundled_synth_path)
+        raw_df = pd.read_csv(bundled_synth_path, low_memory=False)
     else:
         log.warning("No genuine CSV in dataset/raw/ - generating synthetic fallback dataset")
         raw_df = synth_dataset()
