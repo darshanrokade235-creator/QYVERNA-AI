@@ -1,6 +1,74 @@
 {% extends "base.html" %}
 {% block title %}QYVERNA AI - Cyber Threat Detection, Risk Analysis &amp; Response{% endblock %}
+{% block head %}
+<script>
+  (function () {
+    try {
+      if (window.sessionStorage.getItem("qyverna_intro_seen") !== "1") {
+        document.documentElement.classList.add("qyverna-intro-pending");
+      }
+    } catch (e) {
+      document.documentElement.classList.add("qyverna-intro-pending");
+    }
+  })();
+</script>
+{% endblock %}
 {% block content %}
+
+<!-- Full-screen 4-second Creators Introduction Splash -->
+<section id="creators-intro" class="creators-intro" aria-label="Meet the Creators">
+  <div class="creators-intro-grid-bg" aria-hidden="true"></div>
+  <div class="creators-intro-orb creators-intro-orb-1" aria-hidden="true"></div>
+  <div class="creators-intro-orb creators-intro-orb-2" aria-hidden="true"></div>
+
+  <div class="creators-intro-inner">
+    <div class="creators-intro-header">
+      <div class="creators-project-pill">
+        <span class="creators-pulse-dot" aria-hidden="true"></span>
+        <span>QYVERNA AI &ndash; Cyber Threat Detection, Risk Analysis &amp; Automated Response.</span>
+      </div>
+      <h1 class="creators-heading">MEET THE CREATORS</h1>
+      <p class="creators-subtitle">The Minds Behind QYVERNA AI</p>
+    </div>
+
+    <div class="creators-cards-grid">
+      {% set creators = [
+        ('Darshan Gangadhar Rokade', 'images/creators/darshan-rokade.jpg', 1),
+        ('Harshad Sunil Shelke', 'images/creators/harshad-shelke.jpg', 2),
+        ('Aditya Vasant Wagh', 'images/creators/aditya-wagh.jpg', 3),
+        ('Avishkar Vitthal Walse', 'images/creators/avishkar-walse.jpg', 4)
+      ] %}
+      {% for name, img_path, idx in creators %}
+      <article class="creator-card creator-delay-{{ idx }}">
+        <div class="creator-card-glow" aria-hidden="true"></div>
+        <div class="creator-photo-wrap">
+          <img
+            src="{{ url_for('static', filename=img_path) }}"
+            alt="{{ name }} - Project Creator &amp; Developer"
+            class="creator-photo"
+            loading="eager"
+            decoding="async"
+          >
+          <div class="creator-photo-vignette" aria-hidden="true"></div>
+        </div>
+        <div class="creator-meta">
+          <h2 class="creator-name">{{ name }}</h2>
+          <div class="creator-role">Project Creator &amp; Developer</div>
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+
+    <div class="creators-intro-footer">
+      <div class="creators-status-text">INITIALIZING CYBER DEFENSE PLATFORM...</div>
+      <div class="creators-progress-track" aria-hidden="true">
+        <div class="creators-progress-bar"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div id="main-home" class="main-home-wrap">
 <div class="container py-4">
   <nav class="d-flex align-items-center mb-5">
     <div class="brand">
@@ -92,4 +160,9 @@
     {% endfor %}
   </div>
 </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/intro.js') }}"></script>
 {% endblock %}
